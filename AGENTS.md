@@ -4,7 +4,7 @@ These rules apply to every task and pull request in this repository.
 
 ## Architecture & Scope
 - Backend lives in `backend/src/modules/<feature>/` with small, cohesive files: `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `*.repo.ts`, `*.schema.ts`.
-- Frontend lives in `frontend/src/app/features/<feature>/` using standalone Angular components, signals, and typed DTOs from `core/models/`.
+- Frontend lives in `frontend/src/app/features/<feature>/` using standalone Angular components, **Angular Material** (`@angular/material`), signals, and typed DTOs from `core/models/`.
 - Keep every PR small and focused (target 2–5 files per issue when practical).
 
 ## Database & Security (PostgreSQL 16)
