@@ -1,0 +1,19 @@
+{
+  "name": "spendwise",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "build:backend": "npm --workspace=backend run build",
+    "build:frontend": "npm --workspace=frontend run build",
+    "test:backend": "npm --workspace=backend test",
+    "test:frontend": "npm --workspace=frontend test",
+    "lint:backend": "npm --workspace=backend run lint",
+    "lint:frontend": "npm --workspace=frontend run lint",
+    "build": "npm run build:backend && npm run build:frontend",
+    "test": "npm run test:backend",
+    "lint": "npm run lint:backend"
+  }
+}

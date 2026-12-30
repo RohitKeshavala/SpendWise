@@ -1,0 +1,10 @@
+{
+  "name": "spendwise-frontend",
+  "version": "1.0.0",
+  "description": "SpendWise Frontend placeholder",
+  "scripts": {
+    "build": "echo \"Frontend build placeholder\"",
+    "test": "echo \"Frontend test placeholder\"",
+    "lint": "echo \"Frontend lint placeholder\""
+  }
+}
