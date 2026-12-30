@@ -14,6 +14,7 @@
     "lint:frontend": "npm --workspace=frontend run lint",
     "build": "npm run build:backend && npm run build:frontend",
     "test": "npm run test:backend",
-    "lint": "npm run lint:backend"
+    "lint": "npm run lint:backend",
+    "db:migrate": "npm --workspace=backend run db:migrate"
   }
 }
