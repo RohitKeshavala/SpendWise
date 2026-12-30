@@ -16,6 +16,7 @@ These rules apply to every task and pull request in this repository.
 - Auth tokens: short-lived access JWT (15m) in `Authorization: Bearer` header; opaque rotating refresh token (7d) stored SHA-256 hashed in `refresh_tokens` and sent via `httpOnly; SameSite=Lax` cookie (`Secure` in production).
 - Hash passwords with `bcrypt` or `argon2` and verify in constant time. Never log secrets, passwords, or raw tokens.
 - CSV exports must neutralize formula injection (prefix cells starting with `=`, `+`, `-`, `@`, tab, or CR with `'`).
+**Database Migrations:** For database schema changes, add a new migration file following the repository's naming convention instead of editing already-committed migrations (unless explicitly fixing a new unmerged migration).
 
 ## Testing & Verification
 - Write backend tests with mocked database queries (mock the `pg` pool/query layer so tests run fast without a live PostgreSQL server).
