@@ -174,12 +174,14 @@ describe('runMigrations', () => {
     expect(result.applied).toEqual([
       '001_auth_and_users.sql',
       '002_accounts_categories.sql',
+      '003_core_tracking_and_planning.sql',
     ]);
     expect(result.skipped).toEqual([]);
 
     const authSql = mock.clientCalls[1].text;
     const financeSql = mock.clientCalls[5].text;
-    const allSql = `${authSql}\n${financeSql}`;
+    const coreTrackingSql = mock.clientCalls[9].text;
+    const allSql = `${authSql}\n${financeSql}\n${coreTrackingSql}`;
 
     expect(authSql).toContain('CREATE TABLE users');
     expect(authSql).toMatch(/email\s+TEXT\s+NOT NULL\s+UNIQUE\s+CHECK\s*\(email\s*=\s*LOWER\(email\)\)/);
@@ -200,8 +202,26 @@ describe('runMigrations', () => {
     expect(financeSql).toContain("CHECK (type IN ('income', 'expense'))");
     expect(financeSql).toContain('CREATE INDEX idx_categories_user_id ON categories (user_id)');
 
+    expect(coreTrackingSql).toContain('CREATE TABLE transactions');
+    expect(coreTrackingSql).toContain("CHECK (type IN ('income', 'expense', 'transfer'))");
+    expect(coreTrackingSql).toContain('CHECK (amount_cents > 0)');
+    expect(coreTrackingSql).toContain('CREATE INDEX idx_transactions_user_id_occurred_on ON transactions (user_id, occurred_on DESC)');
+    expect(coreTrackingSql).toContain('CREATE INDEX idx_transactions_user_id_account_id ON transactions (user_id, account_id)');
+
+    expect(coreTrackingSql).toContain('CREATE TABLE budgets');
+    expect(coreTrackingSql).toContain('CHECK (limit_cents > 0)');
+    expect(coreTrackingSql).toContain('UNIQUE (user_id, category_id, month)');
+
+    expect(coreTrackingSql).toContain('CREATE TABLE recurring_rules');
+    expect(coreTrackingSql).toContain("CHECK (frequency IN ('daily', 'weekly', 'monthly'))");
+    expect(coreTrackingSql).toContain('CHECK (amount_cents > 0)');
+
+    expect(coreTrackingSql).toContain('CREATE TABLE savings_goals');
+    expect(coreTrackingSql).toContain('CHECK (target_cents > 0)');
+    expect(coreTrackingSql).toContain('CHECK (current_cents >= 0)');
+
     // Every PK uses UUID and no floating-point / numeric money types are used
-    expect(allSql.match(/id UUID PRIMARY KEY DEFAULT gen_random_uuid\(\)/g)).toHaveLength(5);
+    expect(allSql.match(/id UUID PRIMARY KEY DEFAULT gen_random_uuid\(\)/g)).toHaveLength(9);
     expect(allSql).not.toMatch(/\b(FLOAT|DOUBLE|REAL|DECIMAL|NUMERIC)\b/i);
     // All timestamp columns use TIMESTAMPTZ (no bare TIMESTAMP)
     expect(allSql).not.toMatch(/\bTIMESTAMP\b(?!TZ)/i);
