@@ -1,5 +1,21 @@
 @use '@angular/material' as mat;
 
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (
+      theme-type: light,
+      primary: mat.$azure-palette,
+      tertiary: mat.$blue-palette,
+    ),
+    typography: (
+      plain-family: ('Inter', system-ui, -apple-system, sans-serif),
+      brand-family: ('Inter', system-ui, -apple-system, sans-serif),
+    ),
+    density: 0,
+  ));
+}
+
 // Define custom light/dark design tokens & theme palettes
 :root {
   --color-primary-50: #eef2ff;
