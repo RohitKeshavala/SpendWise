@@ -55,6 +55,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           target-path: '.'
           fail-on-changes: 'true'
+          verify-command: 'npm ci && npm run build && npm --workspace=backend run typecheck && npm run lint && npm test'
 
   ai-issue-to-pr:
     name: Autonomous Issue-to-PR Fixer
@@ -95,3 +96,4 @@ jobs:
           mode: 'issue-fix'
           base-branch: 'main' # Optional override (or use `base:develop` in comment / `target:develop` label)
           # enable-self-review: 'true'
+          verify-command: 'npm ci && npm run build && npm --workspace=backend run typecheck && npm run lint && npm test'
