@@ -1,0 +1,15 @@
+<mat-toolbar color="primary" class="app-toolbar">
+  <mat-icon class="brand-icon">account_balance_wallet</mat-icon>
+  <span class="brand-title">SpendWise</span>
+  <span class="spacer"></span>
+  <button mat-button routerLink="/">Dashboard</button>
+  <button mat-button>Transactions</button>
+  <button mat-button>Budgets</button>
+  <button mat-icon-button aria-label="Settings">
+    <mat-icon>settings</mat-icon>
+  </button>
+</mat-toolbar>
+
+<main class="main-content">
+  <router-outlet></router-outlet>
+</main>
