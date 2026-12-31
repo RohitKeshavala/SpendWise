@@ -26,15 +26,25 @@ export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+const HEX_TOKEN_REGEX = /^[0-9a-f]+$/i;
+
 export function safeCompareTokens(tokenA: string, tokenB: string): boolean {
-  try {
-    const bufA = Buffer.from(tokenA, 'hex');
-    const bufB = Buffer.from(tokenB, 'hex');
-    if (bufA.length !== bufB.length) {
-      return false;
-    }
-    return crypto.timingSafeEqual(bufA, bufB);
-  } catch {
+  if (
+    tokenA.length === 0 ||
+    tokenB.length === 0 ||
+    tokenA.length !== tokenB.length ||
+    tokenA.length % 2 !== 0 ||
+    !HEX_TOKEN_REGEX.test(tokenA) ||
+    !HEX_TOKEN_REGEX.test(tokenB)
+  ) {
     return false;
   }
+
+  const bufA = Buffer.from(tokenA, 'hex');
+  const bufB = Buffer.from(tokenB, 'hex');
+  if (bufA.length === 0 || bufA.length !== bufB.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(bufA, bufB);
 }

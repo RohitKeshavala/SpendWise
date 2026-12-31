@@ -13,6 +13,9 @@ export interface IMailService {
 
 export class DevLoggingMailService implements IMailService {
   async sendMail(options: MailOptions): Promise<void> {
+    if (env.NODE_ENV === 'production') {
+      throw new Error('DevLoggingMailService must not be used in production');
+    }
     console.log('--- [MailService] Sending Email (Dev/CI Mode) ---');
     console.log(`To: ${options.to}`);
     console.log(`Subject: ${options.subject}`);
@@ -27,21 +30,30 @@ export class DevLoggingMailService implements IMailService {
 }
 
 export class SmtpMailService implements IMailService {
-  // Pluggable SMTP implementation placeholder or future integration if needed
   constructor() {}
 
-  async sendMail(options: MailOptions): Promise<void> {
-    // If SMTP is configured, this would use nodemailer. Since requirements state:
-    // "Clean mail service interface with a dev/CI logging implementation when SMTP is not configured"
-    const devService = new DevLoggingMailService();
-    return devService.sendMail(options);
+  async sendMail(_options: MailOptions): Promise<void> {
+    throw new Error('SMTP mail transport is not implemented yet');
   }
 }
 
-export function createMailService(): IMailService {
-  if (env.SMTP_HOST && env.SMTP_HOST.trim() !== '') {
+export interface MailServiceConfig {
+  nodeEnv?: string;
+  smtpHost?: string;
+}
+
+export function createMailService(config: MailServiceConfig = {}): IMailService {
+  const nodeEnv = config.nodeEnv ?? env.NODE_ENV;
+  const smtpHost = (config.smtpHost ?? env.SMTP_HOST)?.trim();
+
+  if (smtpHost) {
     return new SmtpMailService();
   }
+
+  if (nodeEnv === 'production') {
+    throw new Error('SMTP_HOST must be configured in production');
+  }
+
   return new DevLoggingMailService();
 }
 

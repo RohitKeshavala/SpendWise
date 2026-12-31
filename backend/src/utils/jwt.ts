@@ -33,8 +33,8 @@ export async function verifyAccessToken(token: string): Promise<JwtPayload> {
   }
 
   return {
+    ...payload,
     sub: payload.sub,
     email: payload.email,
-    ...payload,
   };
 }
