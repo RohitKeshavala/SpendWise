@@ -7,6 +7,10 @@ import { signAccessToken } from '../../utils/jwt.js';
 import { authRepo, UserRow } from './auth.repo.js';
 import { RegisterInput, LoginInput } from './auth.schema.js';
 
+// Valid Argon2id hash (m=65536, t=3, p=4) used to equalize login timing when an email is not found.
+const DUMMY_PASSWORD_HASH =
+  '$argon2id$v=19$m=65536,t=3,p=4$397WrJa+ZVuAKD8Tt4/uDQ$BKuQKRodpVV6j0i261y6x8bPJCuXGg2msjST6e3+QFo';
+
 export class AuthService {
   private getRefreshTokenTtlMs(): number {
     return env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
@@ -84,6 +88,16 @@ export class AuthService {
       );
 
       return { user: newUser, rawOpaqueToken: rawToken };
+    }).catch((err: unknown) => {
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code?: unknown }).code === '23505'
+      ) {
+        throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email address is already registered');
+      }
+      throw err;
     });
 
     this.setRefreshTokenCookie(res, rawOpaqueToken);
@@ -101,9 +115,10 @@ export class AuthService {
     res: Response,
   ): Promise<{ user: ReturnType<AuthService['formatUser']>; accessToken: string }> {
     const user = await authRepo.findUserByEmail(input.email);
-    const dummyHash = '$argon2id$v=19$m=65536,t=3,p=4$dummyhashdummyhashdummyhashdummyhashdummyhashdummyhash';
-
-    const isValid = await verifyPassword(input.password, user ? user.password_hash : dummyHash);
+    const isValid = await verifyPassword(
+      input.password,
+      user ? user.password_hash : DUMMY_PASSWORD_HASH,
+    );
 
     if (!user || !isValid) {
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
@@ -149,7 +164,7 @@ export class AuthService {
     // Check if expired
     const expiresAt = new Date(record.expires_at);
     if (expiresAt.getTime() <= Date.now()) {
-      await authRepo.revokeRefreshToken(record.id);
+      await authRepo.revokeRefreshToken(record.id, record.user_id);
       this.clearRefreshTokenCookie(res);
       throw new AppError(401, 'REFRESH_TOKEN_EXPIRED', 'Refresh token has expired');
     }
@@ -169,8 +184,12 @@ export class AuthService {
     const newTokenHash = hashToken(newRawToken);
     const newExpiresAt = new Date(Date.now() + this.getRefreshTokenTtlMs());
 
-    await withTransaction(async (client) => {
-      await authRepo.revokeRefreshToken(record.id, client);
+    const rotated = await withTransaction(async (client) => {
+      const revoked = await authRepo.revokeRefreshToken(record.id, record.user_id, client);
+      if (!revoked) {
+        await authRepo.revokeAllUserRefreshTokens(record.user_id, client);
+        return false;
+      }
       await authRepo.createRefreshToken(
         {
           userId: record.user_id,
@@ -180,7 +199,17 @@ export class AuthService {
         },
         client,
       );
+      return true;
     });
+
+    if (!rotated) {
+      this.clearRefreshTokenCookie(res);
+      throw new AppError(
+        401,
+        'REFRESH_TOKEN_REUSED',
+        'Revoked refresh token reuse detected. All sessions terminated for security.',
+      );
+    }
 
     this.setRefreshTokenCookie(res, newRawToken);
     const accessToken = await signAccessToken({ sub: record.user_id, email: record.u_email });

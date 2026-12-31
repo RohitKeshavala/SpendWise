@@ -179,6 +179,7 @@ describe('Auth Module Integration & Unit Tests', () => {
         u_updated_at: new Date(),
       };
       vi.mocked(authRepo.findRefreshTokenWithUser).mockResolvedValueOnce(mockRecord);
+      vi.mocked(authRepo.revokeRefreshToken).mockResolvedValueOnce(true);
 
       const res = await request(app)
         .post('/api/auth/refresh')
@@ -187,7 +188,45 @@ describe('Auth Module Integration & Unit Tests', () => {
       expect(res.status).toBe(200);
       expect(res.body.accessToken).toBeDefined();
       expect(res.headers['set-cookie']).toBeDefined();
-      expect(authRepo.revokeRefreshToken).toHaveBeenCalled();
+      expect(authRepo.revokeRefreshToken).toHaveBeenCalledWith(
+        mockRecord.id,
+        mockRecord.user_id,
+        expect.any(Object),
+      );
+    });
+
+    it('detects concurrent refresh race condition when revokeRefreshToken returns false', async () => {
+      const rawToken = 'raced-token';
+      const mockRecord = {
+        id: 'token-uuid-1',
+        user_id: 'user-uuid-123',
+        token_hash: hashToken(rawToken),
+        expires_at: new Date(Date.now() + 86400000),
+        revoked_at: null,
+        user_agent: 'vitest',
+        created_at: new Date(),
+        u_id: 'user-uuid-123',
+        u_name: 'Alice',
+        u_email: 'alice@spendwise.com',
+        u_currency: 'USD',
+        u_is_verified: true,
+        u_created_at: new Date(),
+        u_updated_at: new Date(),
+      };
+      vi.mocked(authRepo.findRefreshTokenWithUser).mockResolvedValueOnce(mockRecord);
+      vi.mocked(authRepo.revokeRefreshToken).mockResolvedValueOnce(false);
+
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', [`refreshToken=${rawToken}`]);
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+      expect(authRepo.revokeAllUserRefreshTokens).toHaveBeenCalledWith(
+        'user-uuid-123',
+        expect.any(Object),
+      );
+      expect(authRepo.createRefreshToken).not.toHaveBeenCalled();
     });
 
     it('rejects unknown or expired refresh token with 401', async () => {

@@ -3,7 +3,13 @@ import { authController } from './auth.controller.js';
 import { validate } from '../../middleware/validate.js';
 import { registerSchema, loginSchema } from './auth.schema.js';
 import { requireAuth } from '../../middleware/auth.js';
-import { authRateLimiter } from '../../middleware/rateLimit.js';
+import { authRateLimiter, createRateLimiter } from '../../middleware/rateLimit.js';
+
+const refreshRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many token refresh attempts, please try again later',
+});
 
 const router = Router();
 
@@ -21,7 +27,9 @@ router.post(
   (req, res, next) => authController.login(req, res, next),
 );
 
-router.post('/refresh', (req, res, next) => authController.refresh(req, res, next));
+router.post('/refresh', refreshRateLimiter, (req, res, next) =>
+  authController.refresh(req, res, next),
+);
 
 router.post('/logout', (req, res, next) => authController.logout(req, res, next));
 

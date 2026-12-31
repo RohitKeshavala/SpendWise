@@ -150,13 +150,18 @@ export class AuthRepository {
     return res.rows[0] || null;
   }
 
-  async revokeRefreshToken(tokenId: string, db: Queryable = pool): Promise<void> {
-    await db.query(
+  async revokeRefreshToken(
+    tokenId: string,
+    userId: string,
+    db: Queryable = pool,
+  ): Promise<boolean> {
+    const res = await db.query(
       `UPDATE refresh_tokens
        SET revoked_at = NOW()
-       WHERE id = $1 AND revoked_at IS NULL`,
-      [tokenId],
+       WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`,
+      [tokenId, userId],
     );
+    return (res.rowCount ?? 0) === 1;
   }
 
   async revokeRefreshTokenByHash(tokenHash: string, db: Queryable = pool): Promise<void> {
