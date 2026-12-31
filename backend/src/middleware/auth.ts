@@ -51,6 +51,10 @@ export async function requireAuth(
     };
     next();
   } catch (err) {
+    if (err instanceof AppError) {
+      next(err);
+      return;
+    }
     if (err instanceof joseErrors.JWTExpired) {
       next(new AppError(401, 'TOKEN_EXPIRED', 'Access token has expired'));
       return;

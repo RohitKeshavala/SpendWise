@@ -10,6 +10,7 @@ export interface RateLimitOptions {
   skip?: (req: Request) => boolean;
   enabled?: boolean;
   now?: () => number;
+  maxEntries?: number;
 }
 
 interface RateLimitEntry {
@@ -27,16 +28,19 @@ export const DEFAULT_AUTH_RATE_LIMIT = {
   max: 10,
 } as const;
 
+const DEFAULT_MAX_ENTRIES = 10_000;
+
 export function createRateLimiter(options: RateLimitOptions): RequestHandler {
   const {
     windowMs,
     max,
     message = 'Too many requests, please try again later',
     code = 'RATE_LIMITED',
-    keyGenerator = (req: Request) => req.ip || req.socket.remoteAddress || 'unknown',
+    keyGenerator = (req: Request) => req.ip || req.socket?.remoteAddress || 'unknown',
     skip,
     enabled,
     now = () => Date.now(),
+    maxEntries = DEFAULT_MAX_ENTRIES,
   } = options;
 
   if (!Number.isFinite(windowMs) || windowMs <= 0) {
@@ -44,6 +48,9 @@ export function createRateLimiter(options: RateLimitOptions): RequestHandler {
   }
   if (!Number.isInteger(max) || max < 0) {
     throw new Error('Rate limiter max must be a non-negative integer');
+  }
+  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+    throw new Error('Rate limiter maxEntries must be a positive integer');
   }
 
   const buckets = new Map<string, RateLimitEntry>();
@@ -70,6 +77,21 @@ export function createRateLimiter(options: RateLimitOptions): RequestHandler {
     let entry = buckets.get(key);
 
     if (!entry || entry.resetAt <= currentTime) {
+      if (!entry && buckets.size >= maxEntries) {
+        // First evict any expired buckets
+        for (const [bucketKey, bucket] of buckets.entries()) {
+          if (bucket.resetAt <= currentTime) {
+            buckets.delete(bucketKey);
+          }
+        }
+        // If still at capacity, evict the oldest inserted entry
+        if (buckets.size >= maxEntries) {
+          const oldestKey = buckets.keys().next().value;
+          if (oldestKey !== undefined) {
+            buckets.delete(oldestKey);
+          }
+        }
+      }
       entry = {
         count: 0,
         resetAt: currentTime + windowMs,

@@ -3,6 +3,7 @@ import { SignJWT } from 'jose';
 import request from 'supertest';
 import { describe, it, expect, vi } from 'vitest';
 import { env } from '../src/config/env.js';
+import { AppError } from '../src/errors/AppError.js';
 import { requireAuth } from '../src/middleware/auth.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import {
@@ -19,6 +20,7 @@ import {
   resetPasswordSchema,
   updateProfileSchema,
 } from '../src/modules/auth/auth.schema.js';
+import * as jwtUtils from '../src/utils/jwt.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
 function createAuthTestApp() {
@@ -162,6 +164,25 @@ describe('requireAuth middleware', () => {
     });
     expect(Object.keys(res.body.user).sort()).toEqual(['email', 'id']);
   });
+
+  it('preserves AppError instances thrown by verifyAccessToken', async () => {
+    const { testApp } = createAuthTestApp();
+    const spy = vi
+      .spyOn(jwtUtils, 'verifyAccessToken')
+      .mockRejectedValueOnce(new AppError(403, 'TOKEN_REVOKED', 'Token has been revoked'));
+
+    try {
+      const res = await request(testApp)
+        .get('/private')
+        .set('Authorization', 'Bearer some-token');
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('TOKEN_REVOKED');
+      expect(res.body.error.message).toBe('Token has been revoked');
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe('rateLimit middleware', () => {
@@ -249,6 +270,45 @@ describe('rateLimit middleware', () => {
   it('validates configuration bounds eagerly', () => {
     expect(() => createRateLimiter({ windowMs: 0, max: 10 })).toThrow();
     expect(() => createRateLimiter({ windowMs: 1000, max: -1 })).toThrow();
+    expect(() => createRateLimiter({ windowMs: 1000, max: 10, maxEntries: 0 })).toThrow();
+  });
+
+  it('falls back safely when req.ip and req.socket are undefined', () => {
+    const limiter = createRateLimiter({ windowMs: 60_000, max: 1, enabled: true });
+    const req = {} as Request;
+    const res = { setHeader: vi.fn() } as unknown as Response;
+    const next = vi.fn();
+
+    expect(() => limiter(req, res, next)).not.toThrow();
+    expect(next).toHaveBeenCalledWith();
+  });
+
+  it('evicts the oldest bucket when maxEntries is reached', () => {
+    const limiter = createRateLimiter({
+      windowMs: 60_000,
+      max: 1,
+      maxEntries: 2,
+      enabled: true,
+      keyGenerator: (req) => String(req.headers['x-client-id']),
+    });
+    const res = { setHeader: vi.fn() } as unknown as Response;
+
+    const callFor = (id: string) => {
+      const next = vi.fn();
+      limiter({ headers: { 'x-client-id': id } } as unknown as Request, res, next);
+      return next;
+    };
+
+    expect(callFor('a')).toHaveBeenCalledWith();
+    expect(callFor('b')).toHaveBeenCalledWith();
+    // Adding 'c' exceeds maxEntries (2), evicting oldest ('a')
+    expect(callFor('c')).toHaveBeenCalledWith();
+    // 'a' was evicted so it gets a fresh bucket instead of 429
+    expect(callFor('a')).toHaveBeenCalledWith();
+    // 'a' is now tracked again and hits the limit
+    const blocked = callFor('a');
+    expect(blocked.mock.calls[0]?.[0]).toBeInstanceOf(AppError);
+    expect((blocked.mock.calls[0]?.[0] as AppError).statusCode).toBe(429);
   });
 });
 
