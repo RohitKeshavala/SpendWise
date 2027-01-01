@@ -53,6 +53,26 @@ export interface CreateRefreshTokenData {
   userAgent?: string | null;
 }
 
+export interface PasswordResetTokenRow {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  expires_at: Date | string;
+  used_at: Date | string | null;
+  created_at: Date | string;
+}
+
+export interface CreatePasswordResetTokenData {
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
+export interface UpdateUserProfileData {
+  name?: string;
+  currency?: string;
+}
+
 export const DEFAULT_STARTER_CATEGORIES = [
   { name: 'Salary', type: 'income', icon: 'payments', color: '#2e7d32' },
   { name: 'Freelance', type: 'income', icon: 'work', color: '#1565c0' },
@@ -180,6 +200,77 @@ export class AuthRepository {
        WHERE user_id = $1 AND revoked_at IS NULL`,
       [userId],
     );
+  }
+
+  async updateUserProfile(
+    userId: string,
+    data: UpdateUserProfileData,
+    db: Queryable = pool,
+  ): Promise<UserRow | null> {
+    const res = await db.query<UserRow>(
+      `UPDATE users
+       SET name = COALESCE($2, name),
+           currency = COALESCE(UPPER($3), currency),
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, name, email, password_hash, currency, is_verified, created_at, updated_at`,
+      [userId, data.name ?? null, data.currency ?? null],
+    );
+    return res.rows[0] || null;
+  }
+
+  async updateUserPassword(
+    userId: string,
+    passwordHash: string,
+    db: Queryable = pool,
+  ): Promise<void> {
+    await db.query(
+      `UPDATE users
+       SET password_hash = $2,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [userId, passwordHash],
+    );
+  }
+
+  async createPasswordResetToken(
+    data: CreatePasswordResetTokenData,
+    db: Queryable = pool,
+  ): Promise<PasswordResetTokenRow> {
+    const res = await db.query<PasswordResetTokenRow>(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, $3)
+       RETURNING id, user_id, token_hash, expires_at, used_at, created_at`,
+      [data.userId, data.tokenHash, data.expiresAt],
+    );
+    return res.rows[0];
+  }
+
+  async findPasswordResetTokenByHash(
+    tokenHash: string,
+    db: Queryable = pool,
+  ): Promise<PasswordResetTokenRow | null> {
+    const res = await db.query<PasswordResetTokenRow>(
+      `SELECT id, user_id, token_hash, expires_at, used_at, created_at
+       FROM password_reset_tokens
+       WHERE token_hash = $1`,
+      [tokenHash],
+    );
+    return res.rows[0] || null;
+  }
+
+  async markPasswordResetTokenUsed(
+    tokenId: string,
+    userId: string,
+    db: Queryable = pool,
+  ): Promise<boolean> {
+    const res = await db.query(
+      `UPDATE password_reset_tokens
+       SET used_at = NOW()
+       WHERE id = $1 AND user_id = $2 AND used_at IS NULL AND expires_at > NOW()`,
+      [tokenId, userId],
+    );
+    return (res.rowCount ?? 0) === 1;
   }
 }
 

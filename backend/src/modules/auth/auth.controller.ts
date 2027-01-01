@@ -63,6 +63,46 @@ export class AuthController {
       next(err);
     }
   }
+
+  async updateMe(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const user = req.user as AuthenticatedUser;
+      const result = await authService.updateMe(user.id, req.body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async changePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const user = req.user as AuthenticatedUser;
+      await authService.changePassword(user.id, req.body, res);
+      res.status(200).json({ message: 'Password changed successfully' });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async forgotPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      await authService.forgotPassword(req.body);
+      res.status(200).json({
+        message: 'If an account with that email exists, a password reset link has been sent',
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async resetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      await authService.resetPassword(req.body, res);
+      res.status(200).json({ message: 'Password has been reset successfully' });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 export const authController = new AuthController();
