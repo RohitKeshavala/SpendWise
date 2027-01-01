@@ -42,8 +42,12 @@ function getPathname(url: string): string {
 }
 
 function isPublicAuthEndpoint(url: string): boolean {
-  const pathname = getPathname(url);
-  return PUBLIC_AUTH_PATHS.some((path) => pathname.endsWith(path));
+  const pathname = getPathname(url).replace(/\/+$/, '');
+  const apiBasePath = getPathname(environment.apiUrl).replace(/\/+$/, '');
+  return PUBLIC_AUTH_PATHS.some((path) => {
+    const fullApiPath = `${apiBasePath}${path}`;
+    return pathname === fullApiPath || pathname === `/api${path}`;
+  });
 }
 
 function withBearerToken(req: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
@@ -54,10 +58,15 @@ function withBearerToken(req: HttpRequest<unknown>, token: string): HttpRequest<
   });
 }
 
+const GUEST_ROUTE_PREFIXES = ['/login', '/register', '/forgot-password', '/reset-password'];
+
 function handleSessionFailure(authService: AuthService, router: Router): void {
   authService.clearAuthState();
-  const currentUrl = router.url;
-  if (!currentUrl.startsWith('/login') && !currentUrl.startsWith('/register')) {
+  const currentPath = router.url.split('?')[0] ?? router.url;
+  const isGuestRoute = GUEST_ROUTE_PREFIXES.some(
+    (prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`),
+  );
+  if (!isGuestRoute) {
     void router.navigate(['/login']).catch(() => undefined);
   }
 }

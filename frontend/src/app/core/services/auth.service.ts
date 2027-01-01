@@ -136,11 +136,16 @@ export class AuthService {
   }
 
   changePassword(payload: ChangePasswordRequest): Observable<MessageResponse> {
-    return this.http.post<MessageResponse>(
-      `${this.apiUrl}/auth/change-password`,
-      payload,
-      { withCredentials: true },
-    );
+    return this.http
+      .post<MessageResponse>(`${this.apiUrl}/auth/change-password`, payload, {
+        withCredentials: true,
+      })
+      .pipe(
+        tap(() => {
+          // Backend revokes all refresh tokens and clears the refresh cookie on password change
+          this.clearAuthState();
+        }),
+      );
   }
 
   forgotPassword(payload: ForgotPasswordRequest): Observable<MessageResponse> {
