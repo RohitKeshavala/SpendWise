@@ -1,0 +1,89 @@
+<app-auth-shell
+  heading="Welcome back"
+  subtitle="Sign in to your SpendWise account to continue."
+>
+  <form class="sw-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    @if (noticeMessage(); as notice) {
+      <div class="sw-alert sw-alert-success" role="status">
+        <mat-icon>check_circle</mat-icon>
+        <span>{{ notice }}</span>
+      </div>
+    }
+
+    @if (errorMessage(); as error) {
+      <div class="sw-alert sw-alert-error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ error }}</span>
+      </div>
+    }
+
+    <mat-form-field appearance="outline" class="sw-full-width">
+      <mat-label>Email address</mat-label>
+      <input
+        matInput
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        placeholder="you@example.com"
+      />
+      <mat-icon matPrefix>mail_outline</mat-icon>
+      @if (form.controls.email.hasError('required')) {
+        <mat-error>Email is required</mat-error>
+      } @else if (form.controls.email.hasError('email')) {
+        <mat-error>Enter a valid email address</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="password-field-group">
+      <mat-form-field appearance="outline" class="sw-full-width">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          [type]="hidePassword() ? 'password' : 'text'"
+          formControlName="password"
+          autocomplete="current-password"
+        />
+        <mat-icon matPrefix>lock_outline</mat-icon>
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          (click)="togglePasswordVisibility()"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          [attr.aria-pressed]="!hidePassword()"
+        >
+          <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>Password is required</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="forgot-link-row">
+        <a routerLink="/forgot-password" class="sw-auth-link forgot-link">Forgot password?</a>
+      </div>
+    </div>
+
+    <button
+      mat-flat-button
+      color="primary"
+      type="submit"
+      class="sw-submit-btn"
+      [disabled]="isSubmitting()"
+    >
+      <span class="sw-btn-content">
+        @if (isSubmitting()) {
+          <mat-spinner diameter="18" class="sw-spinner-on-primary"></mat-spinner>
+          <span>Signing in...</span>
+        } @else {
+          <span>Sign in</span>
+        }
+      </span>
+    </button>
+  </form>
+
+  <p class="sw-auth-footer">
+    New to SpendWise?
+    <a routerLink="/register" class="sw-auth-link">Create an account</a>
+  </p>
+</app-auth-shell>
