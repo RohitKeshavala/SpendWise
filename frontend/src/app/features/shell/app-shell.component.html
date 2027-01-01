@@ -1,0 +1,101 @@
+<mat-sidenav-container class="shell-container">
+  <mat-sidenav
+    class="shell-sidenav"
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="sidenavOpened()"
+    (closedStart)="sidenavOpened.set(false)"
+    role="navigation"
+    aria-label="Main navigation"
+  >
+    <div class="sidenav-inner">
+      <div class="sidenav-brand">
+        <span class="brand-logo">
+          <mat-icon>account_balance_wallet</mat-icon>
+        </span>
+        <span class="brand-title">SpendWise</span>
+      </div>
+
+      <mat-nav-list class="sidenav-list">
+        @for (item of navItems; track item.route) {
+          <a
+            mat-list-item
+            [routerLink]="item.route"
+            routerLinkActive="nav-item-active"
+            (click)="onNavItemSelected()"
+          >
+            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+            <span matListItemTitle>{{ item.label }}</span>
+          </a>
+        }
+      </mat-nav-list>
+
+      <div class="sidenav-spacer"></div>
+
+      <mat-divider></mat-divider>
+
+      <a
+        class="user-footer"
+        routerLink="/profile"
+        (click)="onNavItemSelected()"
+        aria-label="Open profile settings"
+      >
+        <span class="user-avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="user-details">
+          <span class="user-name">{{ currentUser()?.name ?? 'SpendWise User' }}</span>
+          <span class="user-email">{{ currentUser()?.email ?? '' }}</span>
+        </span>
+      </a>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="shell-content">
+    <mat-toolbar class="shell-toolbar">
+      @if (isMobile()) {
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Toggle navigation menu"
+          (click)="toggleSidenav()"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+
+      <span class="toolbar-title">{{ pageTitle() }}</span>
+      <span class="toolbar-spacer"></span>
+
+      <div class="toolbar-actions">
+        @if (currentUser()?.currency; as currency) {
+          <span class="currency-pill" aria-label="Default currency">{{ currency }}</span>
+        }
+        <a
+          mat-icon-button
+          routerLink="/profile"
+          aria-label="Profile and settings"
+        >
+          <mat-icon>settings</mat-icon>
+        </a>
+        <button
+          mat-stroked-button
+          type="button"
+          class="logout-btn"
+          [disabled]="isLoggingOut()"
+          (click)="onLogout()"
+        >
+          <span class="sw-btn-content">
+            @if (isLoggingOut()) {
+              <mat-spinner diameter="16"></mat-spinner>
+            } @else {
+              <mat-icon>logout</mat-icon>
+            }
+            <span>Log out</span>
+          </span>
+        </button>
+      </div>
+    </mat-toolbar>
+
+    <main class="page-content">
+      <router-outlet></router-outlet>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

@@ -1,0 +1,297 @@
+<div class="profile-page">
+  <div class="profile-page-header">
+    <h1>Profile &amp; Settings</h1>
+    <p>Manage your personal information, password, and active device sessions.</p>
+  </div>
+
+  @if (isLoadingProfile()) {
+    <div class="loading-container">
+      <mat-spinner diameter="36"></mat-spinner>
+    </div>
+  } @else {
+    <div class="settings-grid">
+      <!-- Account Details Card -->
+      <mat-card class="settings-card" appearance="outlined">
+        <div class="card-header">
+          <div class="card-icon">
+            <mat-icon>person_outline</mat-icon>
+          </div>
+          <div>
+            <h2>Account details</h2>
+            <p>Update your display name and default reporting currency.</p>
+          </div>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <div class="card-body">
+          @if (currentUser(); as user) {
+            <div class="account-summary">
+              <div class="avatar-circle" aria-hidden="true">{{ initials() }}</div>
+              <div class="account-meta">
+                <div class="account-name">{{ user.name }}</div>
+                <div class="account-email">{{ user.email }}</div>
+                <span class="status-chip" [class.verified]="user.isVerified">
+                  <mat-icon>{{ user.isVerified ? 'verified' : 'schedule' }}</mat-icon>
+                  {{ user.isVerified ? 'Verified email' : 'Verification pending' }}
+                </span>
+              </div>
+            </div>
+          }
+
+          <form class="sw-form" [formGroup]="profileForm" (ngSubmit)="onSaveProfile()" novalidate>
+            @if (profileSuccess(); as message) {
+              <div class="sw-alert sw-alert-success" role="status">
+                <mat-icon>check_circle</mat-icon>
+                <span>{{ message }}</span>
+              </div>
+            }
+
+            @if (profileError(); as error) {
+              <div class="sw-alert sw-alert-error" role="alert">
+                <mat-icon>error_outline</mat-icon>
+                <span>{{ error }}</span>
+              </div>
+            }
+
+            <div class="form-row">
+              <mat-form-field appearance="outline" class="sw-full-width">
+                <mat-label>Full name</mat-label>
+                <input matInput type="text" formControlName="name" autocomplete="name" />
+                <mat-icon matPrefix>badge</mat-icon>
+                @if (profileForm.controls.name.hasError('required') || profileForm.controls.name.hasError('pattern')) {
+                  <mat-error>Name is required</mat-error>
+                } @else if (profileForm.controls.name.hasError('maxlength')) {
+                  <mat-error>Name must be at most 100 characters</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="sw-full-width">
+                <mat-label>Currency</mat-label>
+                <mat-icon matPrefix>payments</mat-icon>
+                <mat-select formControlName="currency">
+                  @for (item of currencyOptions(); track item.code) {
+                    <mat-option [value]="item.code">{{ item.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+
+            <div class="card-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="action-btn"
+                [disabled]="isSavingProfile() || profileForm.pristine"
+              >
+                <span class="sw-btn-content">
+                  @if (isSavingProfile()) {
+                    <mat-spinner diameter="18" class="sw-spinner-on-primary"></mat-spinner>
+                    <span>Saving...</span>
+                  } @else {
+                    <span>Save changes</span>
+                  }
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </mat-card>
+
+      <!-- Security & Password Card -->
+      <mat-card class="settings-card" appearance="outlined">
+        <div class="card-header">
+          <div class="card-icon">
+            <mat-icon>shield</mat-icon>
+          </div>
+          <div>
+            <h2>Security &amp; password</h2>
+            <p>Changing your password will sign you out of all active devices.</p>
+          </div>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <div class="card-body">
+          <form class="sw-form" [formGroup]="passwordForm" (ngSubmit)="onChangePassword()" novalidate>
+            @if (passwordSuccess(); as message) {
+              <div class="sw-alert sw-alert-success" role="status">
+                <mat-icon>check_circle</mat-icon>
+                <span>{{ message }}</span>
+              </div>
+            }
+
+            @if (passwordError(); as error) {
+              <div class="sw-alert sw-alert-error" role="alert">
+                <mat-icon>error_outline</mat-icon>
+                <span>{{ error }}</span>
+              </div>
+            }
+
+            <mat-form-field appearance="outline" class="sw-full-width">
+              <mat-label>Current password</mat-label>
+              <input
+                matInput
+                [type]="hideCurrentPassword() ? 'password' : 'text'"
+                formControlName="currentPassword"
+                autocomplete="current-password"
+              />
+              <mat-icon matPrefix>lock_outline</mat-icon>
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                (click)="toggleCurrentPassword()"
+                [attr.aria-label]="hideCurrentPassword() ? 'Show current password' : 'Hide current password'"
+                [attr.aria-pressed]="!hideCurrentPassword()"
+              >
+                <mat-icon>{{ hideCurrentPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+              @if (passwordForm.controls.currentPassword.hasError('required')) {
+                <mat-error>Current password is required</mat-error>
+              }
+            </mat-form-field>
+
+            <div class="form-row">
+              <mat-form-field appearance="outline" class="sw-full-width">
+                <mat-label>New password</mat-label>
+                <input
+                  matInput
+                  [type]="hideNewPassword() ? 'password' : 'text'"
+                  formControlName="newPassword"
+                  autocomplete="new-password"
+                />
+                <mat-icon matPrefix>vpn_key</mat-icon>
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  (click)="toggleNewPassword()"
+                  [attr.aria-label]="hideNewPassword() ? 'Show new password' : 'Hide new password'"
+                  [attr.aria-pressed]="!hideNewPassword()"
+                >
+                  <mat-icon>{{ hideNewPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                <mat-hint>8+ chars, upper, lower, and number</mat-hint>
+                @if (passwordForm.controls.newPassword.hasError('required')) {
+                  <mat-error>New password is required</mat-error>
+                } @else if (passwordForm.controls.newPassword.hasError('minlength')) {
+                  <mat-error>At least 8 characters</mat-error>
+                } @else if (passwordForm.controls.newPassword.hasError('lowercase')) {
+                  <mat-error>Add a lowercase letter</mat-error>
+                } @else if (passwordForm.controls.newPassword.hasError('uppercase')) {
+                  <mat-error>Add an uppercase letter</mat-error>
+                } @else if (passwordForm.controls.newPassword.hasError('digit')) {
+                  <mat-error>Add a number</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="sw-full-width">
+                <mat-label>Confirm new password</mat-label>
+                <input
+                  matInput
+                  [type]="hideConfirmPassword() ? 'password' : 'text'"
+                  formControlName="confirmPassword"
+                  autocomplete="new-password"
+                />
+                <mat-icon matPrefix>lock_reset</mat-icon>
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  (click)="toggleConfirmPassword()"
+                  [attr.aria-label]="hideConfirmPassword() ? 'Show confirm password' : 'Hide confirm password'"
+                  [attr.aria-pressed]="!hideConfirmPassword()"
+                >
+                  <mat-icon>{{ hideConfirmPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                @if (passwordForm.controls.confirmPassword.hasError('required')) {
+                  <mat-error>Confirm your new password</mat-error>
+                }
+              </mat-form-field>
+            </div>
+
+            @if (passwordForm.hasError('passwordSame') && passwordForm.controls.newPassword.touched) {
+              <p class="inline-form-error" role="alert">
+                New password must be different from your current password.
+              </p>
+            } @else if (passwordForm.hasError('passwordMismatch') && passwordForm.controls.confirmPassword.touched) {
+              <p class="inline-form-error" role="alert">Passwords do not match.</p>
+            }
+
+            <div class="card-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="action-btn"
+                [disabled]="isChangingPassword()"
+              >
+                <span class="sw-btn-content">
+                  @if (isChangingPassword()) {
+                    <mat-spinner diameter="18" class="sw-spinner-on-primary"></mat-spinner>
+                    <span>Updating...</span>
+                  } @else {
+                    <span>Update password</span>
+                  }
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </mat-card>
+
+      <!-- Active Sessions / Danger Zone Card -->
+      <mat-card class="settings-card danger-card" appearance="outlined">
+        <div class="card-header">
+          <div class="card-icon danger-icon">
+            <mat-icon>devices</mat-icon>
+          </div>
+          <div>
+            <h2>Active sessions</h2>
+            <p>Danger zone — revoke access across all signed-in browsers and devices.</p>
+          </div>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <div class="card-body">
+          @if (sessionsError(); as error) {
+            <div class="sw-alert sw-alert-error" role="alert">
+              <mat-icon>error_outline</mat-icon>
+              <span>{{ error }}</span>
+            </div>
+          }
+
+          <div class="danger-row">
+            <div class="danger-copy">
+              <strong>Log out all devices</strong>
+              <p>
+                This immediately invalidates all refresh tokens tied to your account, including
+                this browser. You will need to sign in again everywhere.
+              </p>
+            </div>
+            <button
+              mat-stroked-button
+              type="button"
+              class="danger-btn"
+              [disabled]="isLoggingOutAll()"
+              (click)="onLogoutAll()"
+            >
+              <span class="sw-btn-content">
+                @if (isLoggingOutAll()) {
+                  <mat-spinner diameter="18" class="danger-spinner"></mat-spinner>
+                  <span>Revoking...</span>
+                } @else {
+                  <mat-icon>logout</mat-icon>
+                  <span>Log out all devices</span>
+                }
+              </span>
+            </button>
+          </div>
+        </div>
+      </mat-card>
+    </div>
+  }
+</div>

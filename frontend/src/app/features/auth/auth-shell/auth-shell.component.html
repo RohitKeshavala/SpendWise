@@ -1,0 +1,55 @@
+<div class="auth-layout">
+  <aside class="brand-panel" aria-hidden="true">
+    <div class="brand-panel-inner">
+      <div class="brand-mark">
+        <span class="brand-logo-circle">
+          <mat-icon>account_balance_wallet</mat-icon>
+        </span>
+        <span class="brand-wordmark">SpendWise</span>
+      </div>
+
+      <div class="brand-copy">
+        <h2>Take calm, clear control of your money.</h2>
+        <p>
+          Track daily spending, stay ahead of monthly budgets, and build lasting savings goals in
+          one peaceful workspace.
+        </p>
+      </div>
+
+      <ul class="brand-highlights">
+        <li>
+          <mat-icon>verified_user</mat-icon>
+          <span>Private by design with secure session rotation</span>
+        </li>
+        <li>
+          <mat-icon>pie_chart</mat-icon>
+          <span>Crystal-clear budgets and spending insights</span>
+        </li>
+        <li>
+          <mat-icon>savings</mat-icon>
+          <span>Track accounts, transfers, and savings goals</span>
+        </li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-mobile-brand">
+      <span class="brand-logo-circle mobile">
+        <mat-icon>account_balance_wallet</mat-icon>
+      </span>
+      <span class="brand-wordmark dark">SpendWise</span>
+    </div>
+
+    <mat-card class="auth-card" appearance="outlined">
+      <header class="auth-card-header">
+        <h1 class="auth-title">{{ heading() }}</h1>
+        <p class="auth-subtitle">{{ subtitle() }}</p>
+      </header>
+
+      <div class="auth-card-body">
+        <ng-content></ng-content>
+      </div>
+    </mat-card>
+  </main>
+</div>
