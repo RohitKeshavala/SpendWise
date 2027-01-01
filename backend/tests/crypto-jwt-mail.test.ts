@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SignJWT, errors as joseErrors } from 'jose';
+import nodemailer from 'nodemailer';
 import { env } from '../src/config/env.js';
 import {
   hashPassword,
@@ -157,6 +158,16 @@ describe('Auth Security Utilities & Mail Abstraction', () => {
   });
 
   describe('Mail Service Abstraction', () => {
+    const mockSendMail = vi.fn().mockResolvedValue({ messageId: 'mock-id' });
+    const mockCreateTransport = vi
+      .spyOn(nodemailer, 'createTransport')
+      .mockReturnValue({ sendMail: mockSendMail } as never);
+
+    beforeEach(() => {
+      mockSendMail.mockClear();
+      mockCreateTransport.mockClear();
+    });
+
     it('logs email details without throwing in dev/CI logging implementation', async () => {
       const service = new DevLoggingMailService();
       const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -173,25 +184,74 @@ describe('Auth Security Utilities & Mail Abstraction', () => {
       spy.mockRestore();
     });
 
-    it('throws instead of silently logging in SmtpMailService', async () => {
-      const service = new SmtpMailService();
+    it('sends emails via nodemailer in SmtpMailService without logging sensitive content', async () => {
       const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-      await expect(
-        service.sendMail({
-          to: 'user@spendwise.local',
-          subject: 'Password Reset',
-          text: 'Sensitive reset link',
-        }),
-      ).rejects.toThrow('SMTP mail transport is not implemented yet');
+      const service = new SmtpMailService({
+        host: 'smtp.gmail.com',
+        port: 465,
+        user: 'sender@gmail.com',
+        pass: 'app-password-1234',
+        from: 'sender@gmail.com',
+      });
 
+      await service.sendMail({
+        to: 'user@yopmail.com',
+        subject: 'Password Reset',
+        text: 'Sensitive reset link',
+        html: '<p>Sensitive reset link</p>',
+      });
+
+      expect(mockCreateTransport).toHaveBeenCalledWith({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: {
+          user: 'sender@gmail.com',
+          pass: 'app-password-1234',
+        },
+      });
+      expect(mockSendMail).toHaveBeenCalledWith({
+        from: 'sender@gmail.com',
+        to: 'user@yopmail.com',
+        subject: 'Password Reset',
+        text: 'Sensitive reset link',
+        html: '<p>Sensitive reset link</p>',
+      });
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
     });
 
-    it('returns SmtpMailService when smtpHost is configured', () => {
-      const service = createMailService({ nodeEnv: 'production', smtpHost: 'smtp.example.com' });
-      expect(service).toBeInstanceOf(SmtpMailService);
+    it('uses secure=false for non-465 SMTP ports like 587', () => {
+      new SmtpMailService({
+        host: 'smtp.example.com',
+        port: 587,
+        from: 'no-reply@spendwise.local',
+      });
+
+      expect(mockCreateTransport).toHaveBeenCalledWith({
+        host: 'smtp.example.com',
+        port: 587,
+        secure: false,
+      });
+    });
+
+    it('throws when SmtpMailService is created without a host', () => {
+      expect(() => new SmtpMailService({ host: '' })).toThrow(
+        'SMTP_HOST is required for SmtpMailService',
+      );
+    });
+
+    it('returns SmtpMailService in both development and production when smtpHost is configured', () => {
+      const devService = createMailService({ nodeEnv: 'development', smtpHost: 'smtp.gmail.com' });
+      const prodService = createMailService({ nodeEnv: 'production', smtpHost: 'smtp.gmail.com' });
+      expect(devService).toBeInstanceOf(SmtpMailService);
+      expect(prodService).toBeInstanceOf(SmtpMailService);
+    });
+
+    it('returns DevLoggingMailService in development when smtpHost is unset', () => {
+      const devService = createMailService({ nodeEnv: 'development', smtpHost: '' });
+      expect(devService).toBeInstanceOf(DevLoggingMailService);
     });
 
     it('throws in production when smtpHost is unset', () => {
