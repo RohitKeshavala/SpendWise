@@ -292,10 +292,16 @@ export class AuthService {
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + this.getPasswordResetTtlMs());
 
-    await authRepo.createPasswordResetToken({
-      userId: user.id,
-      tokenHash,
-      expiresAt,
+    await withTransaction(async (client) => {
+      await authRepo.invalidateUserPasswordResetTokens(user.id, client);
+      await authRepo.createPasswordResetToken(
+        {
+          userId: user.id,
+          tokenHash,
+          expiresAt,
+        },
+        client,
+      );
     });
 
     const baseUrl = env.APP_BASE_URL.endsWith('/') ? env.APP_BASE_URL : `${env.APP_BASE_URL}/`;

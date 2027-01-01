@@ -272,6 +272,18 @@ export class AuthRepository {
     );
     return (res.rowCount ?? 0) === 1;
   }
+
+  async invalidateUserPasswordResetTokens(
+    userId: string,
+    db: Queryable = pool,
+  ): Promise<void> {
+    await db.query(
+      `UPDATE password_reset_tokens
+       SET used_at = NOW()
+       WHERE user_id = $1 AND used_at IS NULL`,
+      [userId],
+    );
+  }
 }
 
 export const authRepo = new AuthRepository();

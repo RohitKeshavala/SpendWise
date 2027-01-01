@@ -54,6 +54,7 @@ router.patch(
 router.post(
   '/change-password',
   requireAuth,
+  authRateLimiter,
   validate({ body: changePasswordSchema }),
   (req, res, next) => authController.changePassword(req, res, next),
 );

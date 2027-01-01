@@ -30,6 +30,7 @@ vi.mock('../src/modules/auth/auth.repo.ts', () => ({
     createPasswordResetToken: vi.fn(),
     findPasswordResetTokenByHash: vi.fn(),
     markPasswordResetTokenUsed: vi.fn(),
+    invalidateUserPasswordResetTokens: vi.fn(),
   },
 }));
 
@@ -473,11 +474,18 @@ describe('Auth Module Integration & Unit Tests', () => {
         .send({ email: 'alice@spendwise.com' });
 
       expect(res.status).toBe(200);
-      expect(authRepo.createPasswordResetToken).toHaveBeenCalledWith({
-        userId: 'user-uuid-123',
-        tokenHash: expect.any(String),
-        expiresAt: expect.any(Date),
-      });
+      expect(authRepo.invalidateUserPasswordResetTokens).toHaveBeenCalledWith(
+        'user-uuid-123',
+        expect.any(Object),
+      );
+      expect(authRepo.createPasswordResetToken).toHaveBeenCalledWith(
+        {
+          userId: 'user-uuid-123',
+          tokenHash: expect.any(String),
+          expiresAt: expect.any(Date),
+        },
+        expect.any(Object),
+      );
       expect(mailService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'alice@spendwise.com',
