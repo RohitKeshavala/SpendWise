@@ -13,6 +13,54 @@ export interface UserDto {
   updatedAt: string;
 }
 
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+  currency?: CurrencyCode;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface UpdateProfileRequest {
+  name?: string;
+  currency?: CurrencyCode;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}
+
+export interface AuthResponse {
+  user: UserDto;
+  accessToken: string;
+}
+
+export interface RefreshResponse {
+  accessToken: string;
+}
+
+export interface UserResponse {
+  user: UserDto;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
 export type AccountType = 'cash' | 'bank' | 'card' | 'wallet';
 
 export interface AccountDto {
