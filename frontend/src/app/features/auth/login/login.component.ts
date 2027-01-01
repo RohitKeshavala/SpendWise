@@ -43,11 +43,14 @@ export class LoginComponent {
   });
 
   constructor() {
-    const state = this.router.getCurrentNavigation()?.extras.state as
+    const navState = this.router.getCurrentNavigation()?.extras.state as
       | { notice?: string }
       | undefined;
-    if (state?.notice) {
-      this.noticeMessage.set(state.notice);
+    const historyState =
+      typeof history !== 'undefined' ? (history.state as { notice?: string } | null) : null;
+    const notice = navState?.notice ?? historyState?.notice;
+    if (typeof notice === 'string' && notice.trim().length > 0) {
+      this.noticeMessage.set(notice);
     }
   }
 

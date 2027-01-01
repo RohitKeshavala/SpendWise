@@ -71,7 +71,7 @@ export class ProfileComponent implements OnInit {
   readonly sessionsError = signal<string | null>(null);
 
   readonly profileForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
     currency: ['USD', [Validators.required, Validators.pattern(/^[A-Z]{3}$/)]],
   });
 
